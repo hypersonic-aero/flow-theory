@@ -46,8 +46,8 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
-from canonical_geometries.config import GeometryConfig
 from gasdyn import solve_oblique, solve_sharp_body, solve_taylor_maccoll
+from geometry_generator.config import GeometryConfig
 from numpy.typing import NDArray
 from scipy.integrate import solve_ivp
 

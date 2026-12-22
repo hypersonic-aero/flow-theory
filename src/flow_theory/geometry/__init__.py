@@ -1,4 +1,4 @@
-"""Bodies for flow-theory tools, built from canonical-geometries."""
+"""Bodies for flow-theory tools, built from geometry-generator."""
 
 # --------------------------------------------------
 # package imports

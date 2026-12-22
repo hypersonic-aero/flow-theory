@@ -23,7 +23,7 @@ n_points = 201
 # (relative to this file)
 output = "shock_shape.dat"
 
-# body: canonical-geometries' geometry file (the one grid-generator reads too)
+# body: geometry-generator's geometry file (the one grid-generator reads too)
 [shock_shape.geometry]
 # geometry file, relative to this file
 file = "geometry.toml"

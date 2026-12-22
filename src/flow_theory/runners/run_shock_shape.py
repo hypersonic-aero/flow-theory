@@ -5,8 +5,8 @@
 # --------------------------------------------------
 from __future__ import annotations
 
-from canonical_geometries.config import load_geometry
 from flow_state.io import read_json
+from geometry_generator.config import load_geometry
 
 from flow_theory.config import GeometryFile, ShockShapeConfig
 from flow_theory.geometry import resolve_x_e

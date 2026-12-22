@@ -1,4 +1,4 @@
-"""Tests for bodies built from canonical-geometries [geometry] tables."""
+"""Tests for bodies built from geometry-generator [geometry] tables."""
 
 # --------------------------------------------------
 # load necessary modules

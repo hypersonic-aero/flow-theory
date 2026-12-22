@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from canonical_geometries.config import GeometryConfig
+from geometry_generator.config import GeometryConfig
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, field_validator
 
 from flow_theory.shock.shape import SHOCK_SHAPE_METHODS
@@ -23,7 +23,7 @@ class GeometryFile(BaseModel):
     """[shock_shape.geometry] naming a geometry file: the body is read from it.
 
     Attributes:
-        file: Geometry file (canonical-geometries' geometry.toml, written by
+        file: Geometry file (geometry-generator's geometry.toml, written by
             `geometry <type> init`; grid-generator reads the same file). From a
             config file, a relative path is resolved against its folder.
     """
@@ -51,7 +51,7 @@ def _geometry_form(value: Any) -> str:
 
 
 # [shock_shape.geometry]: a geometry file (file = "geometry.toml"), or the body's keys
-# right in the table (canonical-geometries' [geometry] contract, length included, the
+# right in the table (geometry-generator's [geometry] contract, length included, the
 # same keys as in geometry.toml); the table's form picks the model it is checked against
 GeometrySource = Annotated[
     Annotated[GeometryFile, Tag("file")] | Annotated[GeometryConfig, Tag("body")],
@@ -70,9 +70,9 @@ class ShockShapeConfig(SectionConfig):
 
     Attributes:
         flow_conditions: FlowState JSON with the freestream (Mach number, gamma).
-        geometry: The body: a geometry file (GeometryFile; canonical-geometries'
+        geometry: The body: a geometry file (GeometryFile; geometry-generator's
             geometry.toml, the file grid-generator reads too), or the body itself
-            (canonical-geometries' [geometry] contract, length included). Default:
+            (geometry-generator's [geometry] contract, length included). Default:
             geometry.toml next to the config.
         x_e: Streamwise end of the shock [m], measured from the nose tip; at most the
             body's end. None (left out): the body's end.

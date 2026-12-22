@@ -1,6 +1,6 @@
-"""Bodies for the shock workflows, built from canonical-geometries.
+"""Bodies for the shock workflows, built from geometry-generator.
 
-The body is canonical-geometries' [geometry] contract, as a geometry file gives it
+The body is geometry-generator's [geometry] contract, as a geometry file gives it
 (geometry.toml, written by `geometry <type> init` and read with load_geometry; the
 same file grid-generator reads), or as a config gives its keys directly. A calculation along the body ends at x_e, which
 lies on the body: by default at its end, otherwise before it. The body is never
@@ -17,8 +17,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from canonical_geometries import Profile2D
-from canonical_geometries.config import GeometryConfig
+from geometry_generator import Profile2D
+from geometry_generator.config import GeometryConfig
 from pydantic import TypeAdapter
 from scipy.optimize import brentq
 
@@ -76,7 +76,7 @@ class Body:
 # public API
 # --------------------------------------------------
 def parse_geometry(table: dict[str, Any], label: str = "geometry") -> GeometryConfig:
-    """Validate a raw [geometry] table (canonical-geometries' contract, length included).
+    """Validate a raw [geometry] table (geometry-generator's contract, length included).
 
     Configs give the body in [shock_shape.geometry], as a geometry file or by these
     keys; this is for building a body in Python.

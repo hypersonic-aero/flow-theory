@@ -33,7 +33,7 @@ def render_shock_shape_section() -> str:
         "# (relative to this file)",
         'output = "shock_shape.dat"',
         "",
-        "# the body: a geometry file (canonical-geometries' geometry.toml, which",
+        "# the body: a geometry file (geometry-generator's geometry.toml, which",
         "# `geometry <type> init` writes: plate, wedge, cone, tangent-ogive); grid-generator",
         "# reads the same file, so the body is defined once. For a quick estimate without",
         "# a geometry file, give the body's keys here instead of file: the same keys as",

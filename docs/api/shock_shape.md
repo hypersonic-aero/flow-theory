@@ -1,7 +1,7 @@
 # Shock Shape
 
 ```python
-from canonical_geometries.config import load_geometry
+from geometry_generator.config import load_geometry
 from flow_theory.shock import compute_shock_shape
 
 # the body from its geometry file (`geometry cone init` writes one; grid-generator

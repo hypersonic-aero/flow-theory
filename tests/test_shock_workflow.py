@@ -26,7 +26,7 @@ run_shock_standoff_module = importlib.import_module(
 
 
 def write_geometry(path: Path, table: dict, n_cylinder: int | None = None) -> Path:
-    """Write a geometry file (canonical-geometries' geometry.toml) holding one body.
+    """Write a geometry file (geometry-generator's geometry.toml) holding one body.
 
     Args:
         path: File to write.
