@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from flow_state.io import read_json
-from flow_state.transport import transport_model_from_spec
+from gas_models.transport import transport_model_from_spec
 
 from flow_theory.cf_ch import compute_cf_ch
 from flow_theory.config import CfChConfig
@@ -29,7 +29,7 @@ def run_cf_ch(config: CfChConfig) -> None:
 
     # --------------------------------------------------
     # get the complete flow state from the input JSON file
-    # note: read_json and transport_model_from_spec are from the flow-state package
+    # note: read_json is from flow-state, transport_model_from_spec from gas-models
     # --------------------------------------------------
     flow_state = read_json(config.flow_conditions)
 

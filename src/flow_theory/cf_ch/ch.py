@@ -23,7 +23,7 @@ from .cf_laminar import cf_laminar
 from .cf_turbulent import cf_turbulent
 
 if TYPE_CHECKING:
-    from flow_state.transport import TransportModel
+    from gas_models.transport import TransportModel
 
 
 # --------------------------------------------------

@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 import pytest
-from flow_state.transport import get_transport_model
+from gas_models.transport import get_transport_model
 from scipy.optimize import brentq
 
 cf_turbulent_module = importlib.import_module("flow_theory.cf_ch.cf_turbulent")

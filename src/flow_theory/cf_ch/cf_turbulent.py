@@ -36,13 +36,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
-from flow_state.transport import get_transport_model
+from gas_models.transport import get_transport_model
 from scipy.optimize import brentq
 
 from .validate_cf_ch_inputs import validate_cf_ch_inputs
 
 if TYPE_CHECKING:
-    from flow_state.transport import TransportModel
+    from gas_models.transport import TransportModel
 
 # --------------------------------------------------
 # registered turbulent methods

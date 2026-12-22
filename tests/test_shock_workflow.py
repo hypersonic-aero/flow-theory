@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 import typer
-from flow_state.gas import PerfectGas
 from flow_state.io import write_json
 from flow_state.solvers import solve
+from gas_models.thermo import PerfectGas
 
 from flow_theory.cli.cmd_shock_shape import cmd_shock_shape
 from flow_theory.cli.cmd_shock_standoff import cmd_shock_standoff

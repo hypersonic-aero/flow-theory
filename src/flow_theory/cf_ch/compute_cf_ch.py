@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import numpy as np
-from flow_state.transport import TransportModel
+from gas_models.transport import TransportModel
 
 from .cf_laminar import LAMINAR_METHODS, cf_laminar
 from .cf_turbulent import TURBULENT_METHODS, cf_turbulent

@@ -8,9 +8,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from flow_state.gas import PerfectGas
 from flow_state.io import write_json
 from flow_state.solvers import solve
+from gas_models.thermo import PerfectGas
 from geometry_generator.config import GEOMETRY_TEMPLATES
 from typer.testing import CliRunner
 

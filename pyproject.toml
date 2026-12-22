@@ -32,7 +32,8 @@ dependencies = [
     "numpy>=1.24.0",
     "scipy>=1.10.0",
     "typer>=0.9.0",
-    "flowstate>=0.6.0",
+    "flowstate>=0.9.0",
+    "gas-models>=0.1.0",
     "similarity-bl>=0.5.2",
 ]
 

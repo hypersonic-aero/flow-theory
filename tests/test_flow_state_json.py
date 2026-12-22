@@ -8,10 +8,10 @@ from __future__ import annotations
 import importlib
 
 import pytest
-from flow_state.gas import PerfectGas
 from flow_state.io import write_json
 from flow_state.solvers import solve
-from flow_state.transport import Keyes
+from gas_models.thermo import PerfectGas
+from gas_models.transport import Keyes
 
 from flow_theory.config import CfChConfig
 from flow_theory.runners import run_cf_ch
