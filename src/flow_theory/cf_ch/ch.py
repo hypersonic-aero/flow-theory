@@ -50,7 +50,8 @@ def ch_laminar(
         re1: Unit Reynolds number [1/m].
         mach: Edge Mach number.
         temp_edge: Edge temperature [K].
-        temp_wall: Wall temperature [K].
+        temp_wall: Wall temperature [K]. Used for an isothermal wall only,
+            see flow_theory.cf_ch.cf_laminar.
         wall_type: Wall boundary condition, ``"adiabatic"`` or ``"isothermal"``.
         gamma: Specific heat ratio.
         pr: Prandtl number.
@@ -59,8 +60,9 @@ def ch_laminar(
             air. See flow_theory.cf_ch.cf_laminar.
 
     Returns:
-        Stanton number Ch as a float for scalar x input, or as an array with
-        the same shape as array x input.
+        Stanton number Ch = q_w / (rho_e U_e c_p (T_r - T_w)), based on edge
+        conditions like cf, as a float for scalar x input, or as an array
+        with the same shape as array x input.
 
     References:
         Eckert (1955), "Engineering relations for heat transfer and friction in
@@ -104,7 +106,8 @@ def ch_turbulent(
         re1: Unit Reynolds number [1/m].
         mach: Edge Mach number.
         temp_edge: Edge temperature [K].
-        temp_wall: Wall temperature [K].
+        temp_wall: Wall temperature [K]. Used for an isothermal wall only,
+            see flow_theory.cf_ch.cf_turbulent.
         wall_type: Wall boundary condition, ``"adiabatic"`` or ``"isothermal"``.
         gamma: Specific heat ratio.
         pr: Prandtl number.

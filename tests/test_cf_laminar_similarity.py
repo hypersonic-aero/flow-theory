@@ -47,7 +47,7 @@ def test_adiabatic_similarity_cf_uses_solved_wall_temperature(
 
         solution = SimpleNamespace(
             fpp=np.array([fpp_wall]),
-            tau=np.array([temp_wall_solved / temp_edge]),
+            theta=np.array([temp_wall_solved / temp_edge]),
         )
         result = SimpleNamespace(converged=True)
         return solution, result

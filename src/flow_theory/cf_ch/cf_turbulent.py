@@ -40,6 +40,7 @@ from gas_models.transport import get_transport_model
 from scipy.optimize import brentq
 
 from .validate_cf_ch_inputs import validate_cf_ch_inputs
+from .wall_temperature import estimate_adiabatic_wall_temperature
 
 if TYPE_CHECKING:
     from gas_models.transport import TransportModel
@@ -357,7 +358,9 @@ def cf_turbulent(
         re1: Unit Reynolds number [1/m].
         mach: Edge Mach number.
         temp_edge: Edge temperature [K].
-        temp_wall: Wall temperature [K].
+        temp_wall: Wall temperature [K]. Used for an isothermal wall only:
+            an adiabatic wall uses the turbulent recovery temperature
+            (r = Pr^(1/3)).
         wall_type: Wall boundary condition, ``"adiabatic"`` or ``"isothermal"``.
         gamma: Specific heat ratio.
         pr: Prandtl number.
@@ -418,12 +421,28 @@ def cf_turbulent(
         raise ValueError(f"method must be one of {TURBULENT_METHODS}: got {method!r}")
 
     # --------------------------------------------------
+    # resolve the wall temperature: an adiabatic wall sits at the turbulent
+    # recovery temperature (r = Pr^(1/3), the recovery factor the transforms
+    # use), whatever temp_wall says
+    # --------------------------------------------------
+    if wall_type == "adiabatic":
+        temp_wall_turbulent = estimate_adiabatic_wall_temperature(
+            temp_edge=temp_edge,
+            mach=mach,
+            gamma=gamma,
+            pr=pr,
+            mode="turbulent",
+        )
+    else:
+        temp_wall_turbulent = temp_wall
+
+    # --------------------------------------------------
     # compute the compressible transformation factors
     # --------------------------------------------------
     factors = _compressible_transform_factors(
         re_x,
         mach,
-        temp_wall,
+        temp_wall_turbulent,
         temp_edge,
         gamma,
         pr,

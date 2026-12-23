@@ -15,6 +15,10 @@
 # Falkner, V. M. and Skan, S. W. (1931), "Solutions of the boundary-layer
 # equations," Philosophical Magazine, Vol. 12, No. 80, pp. 865-896.
 # Falkner-Skan similarity formulation.
+#
+# White, F. M. (1974), Viscous Fluid Flow, McGraw-Hill, New York,
+# pp. 589-590. Reference-temperature form used here: T*/T_e, and
+# c_f = 0.664 sqrt(C*) / sqrt(Re_x) based on the edge density.
 # --------------------------------------------------
 
 # --------------------------------------------------
@@ -29,6 +33,7 @@ from gas_models.transport import get_transport_model
 from simbl import SimilarityInputs, SolverOptions, solve_similarity
 
 from .validate_cf_ch_inputs import validate_cf_ch_inputs
+from .wall_temperature import estimate_adiabatic_wall_temperature
 
 if TYPE_CHECKING:
     from gas_models.transport import TransportModel
@@ -58,18 +63,77 @@ def _cf_laminar_eckert_reference(
     mach: float,
     temp_edge: float,
     temp_wall: float,
+    wall_type: str,
+    gamma: float,
+    pr: float,
     visc_model: TransportModel,
 ) -> np.ndarray:
-    """Eckert reference-temperature laminar estimate."""
+    """Eckert reference-temperature laminar estimate, based on edge conditions.
 
-    t_star_te = 0.5 + 0.039 * mach**2 + 0.5 * (temp_wall / temp_edge)
+    The Blasius relation evaluated at the reference temperature T* gives the
+    skin friction based on the reference density,
+
+        c_f* = tau_w / (rho* U_e^2 / 2) = 0.664 / sqrt(Re*),
+        Re*  = rho* U_e x / mu* = Re_x (rho*/rho_e) (mu_e/mu*).
+
+    Converted to the edge density,
+
+        c_f = (rho*/rho_e) c_f* = 0.664 sqrt(C*) / sqrt(Re_x),
+        C*  = rho* mu* / (rho_e mu_e),
+
+    with rho*/rho_e = T_e/T* at constant pressure across the boundary layer.
+    An adiabatic wall sits at the laminar recovery temperature,
+    T_aw = T_e (1 + sqrt(Pr) (gamma - 1)/2 M_e^2), and temp_wall is ignored.
+
+    Args:
+        re_x: Local Reynolds number Re_x = rho_e U_e x / mu_e.
+        mach: Edge Mach number.
+        temp_edge: Edge temperature [K].
+        temp_wall: Wall temperature [K], used for an isothermal wall only.
+        wall_type: Wall boundary condition, ``"adiabatic"`` or ``"isothermal"``.
+        gamma: Specific heat ratio.
+        pr: Prandtl number.
+        visc_model: Transport model for the viscosity at T_e and T*.
+
+    Returns:
+        Local skin-friction coefficient tau_w / (rho_e U_e^2 / 2).
+
+    References:
+        White, F. M. (1974), Viscous Fluid Flow, McGraw-Hill, New York,
+        pp. 589-590: T*/T_e = 0.5 + 0.039 M_e^2 + 0.5 T_w/T_e and
+        c_f = 0.664 sqrt(C*) / sqrt(Re_x), with r = sqrt(Pr) for laminar flow
+        (as reproduced in Mason, W. H., Applied Computational Aerodynamics,
+        Appendix D.5).
+        Eckert, E. R. G. (1955), Trans. ASME, Vol. 78, pp. 1273-1283.
+    """
+
+    # an adiabatic wall sits at the laminar recovery temperature, r = sqrt(Pr)
+    if wall_type == "adiabatic":
+        temp_wall_eckert = estimate_adiabatic_wall_temperature(
+            temp_edge=temp_edge,
+            mach=mach,
+            gamma=gamma,
+            pr=pr,
+            mode="laminar",
+        )
+    else:
+        temp_wall_eckert = temp_wall
+
+    # reference temperature in White's form of Eckert's relation
+    t_star_te = 0.5 + 0.039 * mach**2 + 0.5 * (temp_wall_eckert / temp_edge)
     t_star = t_star_te * temp_edge
 
+    # Reynolds number at the reference conditions, Re* = rho* U_e x / mu*
     rho_star_rho_e = temp_edge / t_star
     mu_e_mu_star = visc_model.mu(temp_edge) / visc_model.mu(t_star)
     re_star = re_x * rho_star_rho_e * mu_e_mu_star
 
-    return 0.664 / re_star**0.5
+    # Blasius at the reference conditions gives c_f* based on rho*;
+    # rho*/rho_e converts it to c_f based on the edge density
+    cf_star = 0.664 / re_star**0.5
+    cf = rho_star_rho_e * cf_star
+
+    return cf
 
 # --------------------------------------------------
 # laminar skin-friction estimate: similarity solution
@@ -98,7 +162,7 @@ def _cf_laminar_similarity(
         prandtl=pr,
         gamma=gamma,
         beta=0.0,
-        sweep_angle=0.0,
+        psi_p=0.0,
     )
     options = SolverOptions(bvp_fallback=True)
 
@@ -111,7 +175,7 @@ def _cf_laminar_similarity(
 
     # use the wall temperature solved by simbl for an adiabatic wall
     if wall_type == "adiabatic":
-        temp_wall_similarity = temp_edge * float(solution.tau[0])
+        temp_wall_similarity = temp_edge * float(solution.theta[0])
     else:
         temp_wall_similarity = temp_wall
 
@@ -147,7 +211,10 @@ def cf_laminar(
         re1: Unit Reynolds number [1/m].
         mach: Edge Mach number.
         temp_edge: Edge temperature [K].
-        temp_wall: Wall temperature [K].
+        temp_wall: Wall temperature [K]. Used for an isothermal wall only:
+            for an adiabatic wall, ``eckert_reference`` uses the laminar
+            recovery temperature (r = sqrt(Pr)) and ``similarity`` the wall
+            temperature it solves for.
         wall_type: Wall boundary condition, ``"adiabatic"`` or ``"isothermal"``.
         gamma: Specific heat ratio.
         pr: Prandtl number.
@@ -155,8 +222,9 @@ def cf_laminar(
         visc_model: Optional flow-state transport model.
 
     Returns:
-        Local laminar skin-friction coefficient as a float for scalar x input,
-        or as an array with the same shape as array x input.
+        Local laminar skin-friction coefficient tau_w / (rho_e U_e^2 / 2),
+        based on edge conditions for every method, as a float for scalar x
+        input, or as an array with the same shape as array x input.
 
     Raises:
         ValueError: If x is not a scalar or one-dimensional array, or if an
@@ -216,7 +284,16 @@ def cf_laminar(
     if method == "blasius":
         cf = _cf_laminar_blasius(re_x)
     elif method == "eckert_reference":
-        cf = _cf_laminar_eckert_reference(re_x, mach, temp_edge, temp_wall, visc_model)
+        cf = _cf_laminar_eckert_reference(
+            re_x,
+            mach,
+            temp_edge,
+            temp_wall,
+            wall_type,
+            gamma,
+            pr,
+            visc_model,
+        )
     elif method == "similarity":
         cf = _cf_laminar_similarity(
             re_x,

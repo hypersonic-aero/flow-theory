@@ -13,6 +13,8 @@ import pytest
 from gas_models.transport import get_transport_model
 from scipy.optimize import brentq
 
+from flow_theory.cf_ch.wall_temperature import estimate_adiabatic_wall_temperature
+
 cf_turbulent_module = importlib.import_module("flow_theory.cf_ch.cf_turbulent")
 
 
@@ -242,3 +244,56 @@ def test_turbulent_cf_rejects_method_aliases(method: str) -> None:
             wall_type="isothermal",
             method=method,
         )
+
+
+@pytest.mark.parametrize("method", cf_turbulent_module.TURBULENT_METHODS)
+def test_turbulent_cf_adiabatic_ignores_temp_wall(method: str) -> None:
+    """An adiabatic wall should use the turbulent recovery temperature, not temp_wall."""
+
+    # build a hypersonic flat-plate state
+    x = 0.1
+    re1 = 1.0e7
+    mach = 4.82
+    temp_edge = 79.6957
+    gamma = 1.4
+    pr = 0.72
+
+    # evaluate the adiabatic wall with two very different wall temperatures
+    cf_by_temp_wall = []
+    for temp_wall in (150.0, 900.0):
+        cf_value = cf_turbulent_module.cf_turbulent(
+            x=x,
+            re1=re1,
+            mach=mach,
+            temp_edge=temp_edge,
+            temp_wall=temp_wall,
+            wall_type="adiabatic",
+            gamma=gamma,
+            pr=pr,
+            method=method,
+        )
+        cf_by_temp_wall.append(cf_value)
+
+    # an isothermal wall at the turbulent recovery temperature, r = Pr^(1/3)
+    temp_wall_adiabatic = estimate_adiabatic_wall_temperature(
+        temp_edge=temp_edge,
+        mach=mach,
+        gamma=gamma,
+        pr=pr,
+        mode="turbulent",
+    )
+    cf_isothermal_at_taw = cf_turbulent_module.cf_turbulent(
+        x=x,
+        re1=re1,
+        mach=mach,
+        temp_edge=temp_edge,
+        temp_wall=temp_wall_adiabatic,
+        wall_type="isothermal",
+        gamma=gamma,
+        pr=pr,
+        method=method,
+    )
+
+    # check
+    assert cf_by_temp_wall[0] == cf_by_temp_wall[1]
+    assert cf_by_temp_wall[0] == pytest.approx(cf_isothermal_at_taw, rel=1.0e-12)
