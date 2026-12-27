@@ -150,20 +150,6 @@ def test_entropy_layer_calculators_have_scoped_workflows() -> None:
         assert "run" in help_result.output
 
 
-def test_transition_has_scoped_workflow() -> None:
-    """Transition should generate a focused config and list both commands."""
-    init_result = runner.invoke(app, ["transition", "init"])
-    config_text = Path("transition.toml").read_text(encoding="utf-8")
-    help_result = runner.invoke(app, ["transition", "--help"])
-
-    assert init_result.exit_code == 0
-    assert "[transition]" in config_text
-    assert "run =" not in config_text
-    assert help_result.exit_code == 0
-    assert "init" in help_result.output
-    assert "run" in help_result.output
-
-
 # --------------------------------------------------
 # examples
 # --------------------------------------------------
@@ -176,7 +162,6 @@ CALCULATOR_COMMANDS = {
     "entropy_layer_swallowing": "entropy-layer-swallowing",
     "shock_shape": "shock-shape",
     "shock_standoff": "shock-standoff",
-    "transition": "transition",
 }
 
 # every bundled example as (calculator, name)
@@ -257,7 +242,6 @@ def test_examples_reject_an_unknown_name() -> None:
         ("entropy-layer-swallowing", "entropy_layer_swallowing.toml"),
         ("shock-standoff", "shock_standoff.toml"),
         ("shock-shape", "shock_shape.toml"),
-        ("transition", "transition.toml"),
     ],
 )
 def test_a_config_run_from_another_folder_reads_and_writes_next_to_it(

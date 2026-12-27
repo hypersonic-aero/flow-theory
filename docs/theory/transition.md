@@ -1,5 +1,8 @@
 # Boundary-Layer Transition Correlations
 
+This page lists correlations from the literature. flow-theory implements the $\mathrm{Re}_\theta/M_e$
+criterion and two roughness criteria, as part of the heat-flux estimate on a cone.
+
 ## Streamwise transition
 
 **$\mathrm{Re}_\theta / M_e$ criterion**

@@ -1,33 +1,14 @@
 """Turbulent skin-friction estimates for compressible flat plates."""
 
 # --------------------------------------------------
-# References:
-#
-# Schoenherr, K. E. (1932), "Resistance of flat surfaces moving through a
-# fluid," Transactions of the Society of Naval Architects and Marine
-# Engineers, Vol. 40, pp. 279-313. Average incompressible relation.
-#
-# Van Driest, E. R. (1951), "Turbulent boundary layer in compressible
-# fluids," Journal of the Aeronautical Sciences, Vol. 18, No. 3,
-# pp. 145-160. Van Driest II compressibility transformation.
-#
-# Spalding, D. B. and Chi, S. W. (1964), "The drag of a compressible
-# turbulent boundary layer on a smooth flat plate with and without heat
-# transfer," Journal of Fluid Mechanics. Spalding-Chi transformation.
-#
-# Sommer, S. C. and Short, B. J. (1955), "Free-flight measurements of
-# turbulent boundary-layer skin friction in the presence of severe
-# aerodynamic heating at Mach numbers from 2.8 to 7.0," NACA TN 3391.
-# Sommer-Short reference-temperature transformation.
-#
-# Hopkins, E. J. and Inouye, M. (1971), "An evaluation of theories for
-# predicting turbulent skin friction and heat transfer on flat plates at
-# supersonic and hypersonic Mach numbers," NASA TN D-6353. Transformation
-# summaries and average-to-local skin-friction conversion.
-#
-# White, F. M. and Christoph, G. H. (1972), "A simple new analysis of the
-# turbulent compressible boundary layer," AIAA Paper 70-164.
-# White-Christoph transformation.
+# References (full citations: docs/theory):
+# van Driest (1956), as in White (2006), Eqs. (7-107), (7-119), (7-121): van Driest II
+# Spalding and Chi (1964), Eqs. (25) and (52), pp. 131, 135
+# Sommer and Short (1955), as in Hopkins and Inouye (1971), Eqs. (15)-(18), p. 995
+# White and Christoph (1972), Eqs. (3), (19), (25), pp. 637-640: factors
+# White (2006), Eqs. (6-78) and (7-132), p. 558: White-Christoph friction law
+# Schoenherr (1932), Eq. (19), p. 291: average friction of the other methods
+# Hopkins and Inouye (1971), Eq. (2), p. 995: average to local friction
 # --------------------------------------------------
 
 from __future__ import annotations
@@ -67,12 +48,104 @@ class TransformFactors:
     f_theta: np.ndarray
     f_x: np.ndarray
 
+
+# --------------------------------------------------
+# incompressible relation of the White-Christoph method
+# --------------------------------------------------
+
+# White (2006) Eq. (6-78): c_f = 0.455 / ln^2(0.06 Re_x)
+WHITE_CF_A = 0.455
+WHITE_CF_B = 0.06
+
+# lowest Re_x of the relation: at 0.06 Re_x = e^2 its local slope
+# 2 / ln(0.06 Re_x) reaches 1 and it has no meaning below
+WHITE_RE_MIN = np.exp(2.0) / WHITE_CF_B
+
+
+def _cf_inc_white(rex_inc: np.ndarray) -> np.ndarray:
+    """Local incompressible skin friction of White (2006), Eq. (6-78)."""
+
+    if np.any(rex_inc <= WHITE_RE_MIN):
+        raise ValueError(
+            f"white_christoph: transformed Reynolds number {np.min(rex_inc):.3g} is below "
+            f"{WHITE_RE_MIN:.0f}: the station is too close to the leading edge"
+        )
+
+    return WHITE_CF_A / np.log(WHITE_CF_B * rex_inc) ** 2
+
+
+# --------------------------------------------------
+# helper: arcsin arguments of the van Driest type transformations
+# --------------------------------------------------
+def _arcsin_arguments(
+    a: float,
+    b: float,
+    method: str,
+    mach: float,
+    cap_f: float,
+    stations: np.ndarray | None,
+) -> tuple[float, float]:
+    """Return alpha = (2a^2 - b)/D and beta = b/D, D = sqrt(4a^2 + b^2), checked.
+
+    The arguments are never clipped: outside [-1, 1] the transformation is not
+    defined for the given state, and an error names the method, the argument
+    and the stations.
+
+    Args:
+        a: Parameter a of the transformation.
+        b: Parameter b of the transformation.
+        method: Method name, for the error message.
+        mach: Edge Mach number, for the error message.
+        cap_f: Wall-to-edge temperature ratio T_w / T_e, for the error message.
+        stations: Streamwise stations [m], for the error message, or None.
+
+    Returns:
+        (alpha, beta).
+
+    Raises:
+        ValueError: If alpha or beta lies outside [-1, 1].
+    """
+
+    # compute both arguments
+    denom = np.sqrt(4.0 * a**2 + b**2)
+    alpha = float((2.0 * a**2 - b) / denom)
+    beta = float(b / denom)
+
+    # describe the stations: the arguments depend on the edge state only, so a
+    # violation holds at every station
+    if stations is None or np.size(stations) == 0:
+        station_text = "every station"
+    else:
+        station_text = (
+            f"every station, x = {float(np.min(stations)):.6g} to "
+            f"{float(np.max(stations)):.6g} m"
+        )
+
+    # check the domain of arcsin, no clipping
+    for name, value in (("alpha", alpha), ("beta", beta)):
+        if not -1.0 <= value <= 1.0:
+            raise ValueError(
+                f"{method}: arcsin argument {name} = {value:.6g} is outside [-1, 1] "
+                f"at {station_text} (M_e = {mach:.6g}, T_w/T_e = {cap_f:.6g}); "
+                "the transformation is not defined for this state"
+            )
+
+    return alpha, beta
+
+
 # --------------------------------------------------
 # turbulent skin-friction estimate: incompressible Karman-Schoenherr
 # note: this is an average skin-friction coefficient, not a local coefficient
 # --------------------------------------------------
 def _cf_inc_ave_karman_schoenherr(rex_inc: np.ndarray) -> np.ndarray:
     """Evaluate the averaged incompressible skin-friction relation for a flat plate according to Karman & Schoenherr."""
+
+    # below Re_x = 10^0.242 = 1.75 the relation has no solution C_F < 1
+    if np.any(rex_inc <= 10.0**0.242):
+        raise ValueError(
+            f"transformed Reynolds number {np.min(rex_inc):.3g} is too low for the "
+            "Karman-Schoenherr relation: the station is too close to the leading edge"
+        )
 
     # allocate one average skin-friction coefficient per Reynolds number
     cf_inc_ave = np.empty_like(rex_inc, dtype=float)
@@ -114,6 +187,7 @@ def _van_driest_ii_transform_factors(
     gamma: float,
     pr: float,
     visc_model: TransportModel,
+    stations: np.ndarray | None = None,
 ) -> TransformFactors:
     """Return van Driest II compressibility transformation factors."""
 
@@ -129,9 +203,7 @@ def _van_driest_ii_transform_factors(
 
     a = np.sqrt(m * r / cap_f)
     b = (1.0 + r * m - cap_f) / cap_f
-    denom = np.sqrt(4.0 * a**2 + b**2)
-    alpha = np.clip((2.0 * a**2 - b) / denom, -1.0, 1.0)
-    beta = np.clip(b / denom, -1.0, 1.0)
+    alpha, beta = _arcsin_arguments(a, b, "van_driest_ii", mach, cap_f, stations)
 
     f_c = r * m / (np.arcsin(alpha) + np.arcsin(beta)) ** 2
     f_theta = visc_model.mu(temp_edge) / visc_model.mu(temp_wall)
@@ -155,6 +227,7 @@ def _spalding_chi_transform_factors(
     temp_edge: float,
     gamma: float,
     pr: float,
+    stations: np.ndarray | None = None,
 ) -> TransformFactors:
     """Return Spalding-Chi compressibility transformation factors."""
 
@@ -173,9 +246,7 @@ def _spalding_chi_transform_factors(
 
     a = np.sqrt(m * r / cap_f)
     b = (1.0 + r * m - cap_f) / cap_f
-    denom = np.sqrt(4.0 * a**2 + b**2)
-    alpha = np.clip((2.0 * a**2 - b) / denom, -1.0, 1.0)
-    beta = np.clip(b / denom, -1.0, 1.0)
+    alpha, beta = _arcsin_arguments(a, b, "spalding_chi", mach, cap_f, stations)
 
     f_c = r * m / (np.arcsin(alpha) + np.arcsin(beta)) ** 2
     f_theta = 1.0 / (cap_f**0.702 * cap_f_aw**0.772)
@@ -240,8 +311,14 @@ def _white_christoph_transform_factors(
     gamma: float,
     pr: float,
     visc_model: TransportModel,
+    stations: np.ndarray | None = None,
 ) -> TransformFactors:
-    """Return White-Christoph compressibility transformation factors."""
+    """Return White-Christoph compressibility transformation factors.
+
+    The compressibility parameter contains the recovery factor r, as in
+    White and Christoph (1972), Eq. (3), p. 637: a = sqrt(r m / F). With r in
+    a, the arcsin arguments lie inside [-1, 1] for every T_w/T_e > 0.
+    """
 
     # return the exact incompressible limit before evaluating the singular transform
     if mach == 0.0:
@@ -256,11 +333,11 @@ def _white_christoph_transform_factors(
     taw_te = 1.0 + r * m
     cap_f_aw = cap_f / taw_te
 
-    a = np.sqrt(m / cap_f)
+    # compressibility parameter with the recovery factor (White & Christoph
+    # 1972, Eq. 3: r u*^2 / (2 c_p T_w)), and the heat-transfer parameter
+    a = np.sqrt(r * m / cap_f)
     b = (1.0 - cap_f_aw) / cap_f_aw
-    denom = np.sqrt(4.0 * a**2 + b**2)
-    alpha = np.clip((2.0 * a**2 - b) / denom, -1.0, 1.0)
-    beta = np.clip(b / denom, -1.0, 1.0)
+    alpha, beta = _arcsin_arguments(a, b, "white_christoph", mach, cap_f, stations)
 
     cap_s = np.sqrt(cap_f / cap_f_aw - 1.0) / (np.arcsin(alpha) + np.arcsin(beta))
     f_c = cap_s**2
@@ -288,6 +365,7 @@ def _compressible_transform_factors(
     pr: float,
     method: str,
     visc_model: TransportModel,
+    stations: np.ndarray | None = None,
 ) -> TransformFactors:
     """Return compressible-to-incompressible transform factors."""
 
@@ -300,6 +378,7 @@ def _compressible_transform_factors(
             gamma,
             pr,
             visc_model,
+            stations=stations,
         )
     elif method == "spalding_chi":
         factors = _spalding_chi_transform_factors(
@@ -309,6 +388,7 @@ def _compressible_transform_factors(
             temp_edge,
             gamma,
             pr,
+            stations=stations,
         )
     elif method == "sommer_short":
         factors = _sommer_short_transform_factors(
@@ -329,6 +409,7 @@ def _compressible_transform_factors(
             gamma,
             pr,
             visc_model,
+            stations=stations,
         )
     else:
         raise ValueError(f"Unknown turbulent method: {method!r}")
@@ -372,8 +453,10 @@ def cf_turbulent(
         or as an array with the same shape as array x input.
 
     Raises:
-        ValueError: If x is not a scalar or one-dimensional array, or if an
-            option is not supported.
+        ValueError: If x is not a scalar or one-dimensional array, if an
+            option is not supported, or if an arcsin argument of the
+            transformation lies outside [-1, 1] (the error names the method,
+            the argument and the stations).
     """
 
     # --------------------------------------------------
@@ -448,6 +531,7 @@ def cf_turbulent(
         pr,
         method,
         visc_model,
+        stations=x_values,
     )
 
     # --------------------------------------------------
@@ -456,16 +540,18 @@ def cf_turbulent(
     re_x_inc = factors.f_x * re_x
 
     # --------------------------------------------------
-    # compute the incompressible average Karman-Schoenherr skin-friction coefficient
+    # compute the incompressible local skin-friction coefficient
     # --------------------------------------------------
-    cf_inc_ave = _cf_inc_ave_karman_schoenherr(re_x_inc)
-
-    # --------------------------------------------------
-    # convert the average Karman-Schoenherr coefficient to local skin friction according to Hopkins & Inouye 1971
-    # --------------------------------------------------
-    num = 0.242 * cf_inc_ave
-    den = 0.242 + 0.8686 * np.sqrt(cf_inc_ave)
-    cf_local_inc = num / den
+    if method == "white_christoph":
+        # White's own relation: together with the factors this is White (2006) Eq. (7-132)
+        cf_local_inc = _cf_inc_white(re_x_inc)
+    else:
+        # average Karman-Schoenherr coefficient, converted to local skin friction with
+        # the derivative of the average relation (Hopkins & Inouye 1971, Eq. 2, p. 995)
+        cf_inc_ave = _cf_inc_ave_karman_schoenherr(re_x_inc)
+        num = 0.242 * cf_inc_ave
+        den = 0.242 + 0.8686 * np.sqrt(cf_inc_ave)
+        cf_local_inc = num / den
 
     # --------------------------------------------------
     # convert the incompressible local skin-friction coefficient to the compressible local skin-friction coefficient using the transformation factor f_c

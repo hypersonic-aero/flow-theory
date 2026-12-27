@@ -1,7 +1,6 @@
 # Entropy Layer
 
-Theory documentation for entropy-layer estimates and swallowing methods is
-under development.
+!!! warning "In Development"
 
 ## References
 

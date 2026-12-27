@@ -11,7 +11,11 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from flow_state import from_mach_pres_temp
+from gas_models.thermo import PerfectGas
 from gas_models.transport import get_transport_model
+
+from flow_theory.cf_ch import compute_cf_ch_cone
 
 cf_laminar_module = importlib.import_module("flow_theory.cf_ch.cf_laminar")
 ch_module = importlib.import_module("flow_theory.cf_ch.ch")
@@ -80,8 +84,55 @@ def test_adiabatic_similarity_cf_uses_solved_wall_temperature(
     assert cf_value == pytest.approx(np.array([expected_cf]))
 
 
-def test_similarity_ch_uses_similarity_cf(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Similarity Ch should apply the Reynolds analogy to similarity cf."""
+@pytest.mark.parametrize("wall_type", ["isothermal", "adiabatic"])
+@pytest.mark.parametrize("mach", [0.5, 5.0, 10.0])
+def test_similarity_ch_is_exact_for_unit_prandtl_number(mach: float, wall_type: str) -> None:
+    """Pr = 1 (Crocco's integral): T_aw = T_0 and Ch = cf / 2, for any viscosity law."""
+
+    visc_model = get_transport_model("sutherland")
+    ch_value, temp_adiabatic = cf_laminar_module.ch_laminar_similarity(
+        np.array([1.0e6]), mach, 220.0, 300.0, wall_type, 1.4, 1.0, visc_model
+    )
+
+    # cf at the wall temperature of the Ch evaluation (0.99 T_aw for an adiabatic wall)
+    temp_wall = 300.0 if wall_type == "isothermal" else 0.99 * temp_adiabatic
+    cf_value = cf_laminar_module.cf_laminar(
+        0.1, 1.0e7, mach, 220.0, temp_wall, "isothermal", pr=1.0, method="similarity"
+    )
+
+    # check
+    assert temp_adiabatic == pytest.approx(220.0 * (1.0 + 0.2 * mach**2), rel=1.0e-6)
+    assert ch_value[0] == pytest.approx(0.5 * cf_value, rel=1.0e-6)
+
+
+def test_similarity_heat_flux_changes_sign_at_its_adiabatic_wall() -> None:
+    """q_w of the cone should follow the similarity solution's T_aw, not sqrt(Pr) recovery."""
+
+    gas = PerfectGas.custom(gamma=1.4, r_gas=287.0531, name="air")
+    freestream = from_mach_pres_temp(
+        6.0, 1200.0, 225.0, gas, transport=get_transport_model("sutherland"), pr=0.72
+    )
+
+    def _heat_flux(temp_wall: float) -> dict[str, object]:
+        return compute_cf_ch_cone(
+            0.5, freestream, 7.0, temp_wall, "isothermal", mode="laminar", method="similarity"
+        )
+
+    # below, at and above the adiabatic wall temperature of the solution
+    result = _heat_flux(300.0)
+    temp_adiabatic = result["temp_adiabatic_similarity"]
+    q_cold = result["q_wall"]["laminar"]["similarity"][0]
+    q_adiabatic = _heat_flux(temp_adiabatic)["q_wall"]["laminar"]["similarity"][0]
+    q_hot = _heat_flux(1.1 * temp_adiabatic)["q_wall"]["laminar"]["similarity"][0]
+
+    # check
+    assert temp_adiabatic < result["temp_recovery"]["laminar"]
+    assert abs(q_adiabatic) < 1.0e-6 * q_cold
+    assert q_cold > 0.0 > q_hot
+
+
+def test_similarity_ch_uses_given_analogy_factor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With an explicit analogy factor, similarity Ch should be RA cf / 2."""
 
     # build known skin-friction output
     cf_value = 2.5e-3
@@ -105,10 +156,11 @@ def test_similarity_ch_uses_similarity_cf(monkeypatch: pytest.MonkeyPatch) -> No
         wall_type="isothermal",
         pr=pr,
         method="similarity",
+        analogy_factor=1.2,
     )
 
     # check
-    expected_ch = cf_value / (2.0 * pr ** (2.0 / 3.0))
+    expected_ch = 0.5 * 1.2 * cf_value
     assert calls == ["similarity"]
     assert ch_value == pytest.approx(np.array([expected_ch]))
 

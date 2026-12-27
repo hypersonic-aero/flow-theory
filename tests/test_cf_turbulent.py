@@ -96,6 +96,12 @@ def test_karman_schoenherr_array_matches_scalar_reference_values() -> None:
     assert cf_inc_ave == pytest.approx(expected_cf, rel=1e-8)
 
 
+def test_karman_schoenherr_too_close_to_the_leading_edge_raises() -> None:
+    """Below Re = 1.75 the implicit relation has no solution: a clear error."""
+    with pytest.raises(ValueError, match="too close to the leading edge"):
+        cf_turbulent_module._cf_inc_ave_karman_schoenherr(np.array([1.0, 1.0e6]))
+
+
 def test_spalding_chi_transform_matches_hopkins_inouye_summary() -> None:
     """Spalding-Chi factors should retain the compressibility mapping."""
 

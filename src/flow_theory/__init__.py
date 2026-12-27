@@ -20,6 +20,7 @@ from flow_theory.cf_ch import (
     ch_laminar,
     ch_turbulent,
     compute_cf_ch,
+    compute_cf_ch_cone,
 )
 from flow_theory.entropy_layer import (
     entropy_layer_thickness,
@@ -32,12 +33,11 @@ from flow_theory.shock import (
     compute_shock_shape,
     compute_shock_standoff,
 )
+from flow_theory.stagnation_heating import compute_stagnation_heating
+from flow_theory.surface_heating import compute_cone_heating
 from flow_theory.transition import (
     intermittency,
-    n_factor,
-    re_theta_onset,
     transition_blunt_delta_wing,
-    transition_x,
 )
 
 # --------------------------------------------------
@@ -64,19 +64,19 @@ __all__ = [
     "cf_laminar",
     "cf_turbulent",
     "compute_cf_ch",
+    "compute_cf_ch_cone",
+    "compute_cone_heating",
     "compute_boundary_layer_thickness",
     "ch_laminar",
     "ch_turbulent",
     "entropy_layer_thickness",
     "intermittency",
     "is_swallowed",
-    "n_factor",
-    "re_theta_onset",
     "ShockShapeResult",
     "ShockStandoffResult",
     "compute_shock_shape",
     "compute_shock_standoff",
+    "compute_stagnation_heating",
     "swallowing_distance",
     "transition_blunt_delta_wing",
-    "transition_x",
 ]

@@ -1,7 +1,8 @@
-"""Boundary-layer transition onset, N-factor, and intermittency estimates
+"""Boundary-layer intermittency, and transition on swept, blunt leading edges
 
 Provides simplified engineering correlations for laminar-to-turbulent
-transition on flat plates and slender cones.  These are lightweight,
+transition on flat plates.  Transition criteria for sharp cones are in
+`flow_theory.surface_heating`.  These are lightweight,
 closed-form estimates intended for quick engineering screening -- rigorous
 linear stability theory (LST) analysis of specific disturbance modes belongs
 in `lst-tools`, and detecting transition in an existing CFD solution (a
@@ -14,19 +15,10 @@ Design
 Primary references consulted (see `references/` and the docstrings below
 for exact citations):
 
-- Van Driest & Blumer (1963): Re_theta transition-onset criterion, showing
-  transition is delayed (higher Re_theta) by wall cooling and increases with
-  edge Mach number.
-- Mack (1975): the e^N linear-stability framework for transition
-  amplification.  The exact amplification-rate integration requires solving
-  the compressible stability (Orr-Sommerfeld-type) eigenvalue problem, which
-  is out of scope for this closed-form correlation module -- `n_factor`
-  below is a simplified engineering approximation of the qualitative trends
-  (amplification grows with Reynolds number and disturbance frequency,
-  and is stabilized by compressibility), not a literal digitization of
-  Mack's stability charts.
 - Dhawan & Narasimha (1958): universal intermittency distribution for the
   transition zone.
+- Deem & Murphy (1965): transition on flat plates with swept, blunt leading
+  edges.
 """
 
 # --------------------------------------------------
@@ -39,13 +31,6 @@ import numpy as np
 # --------------------------------------------------
 # module constants
 # --------------------------------------------------
-
-# incompressible, adiabatic-wall baseline Re_theta at transition onset for a
-# low-disturbance environment (Van Driest & Blumer 1963, low-Mach limit)
-_RE_THETA_BASELINE = 200.0
-
-# Blasius momentum-thickness constant: theta/x = _BLASIUS_THETA_C/sqrt(re_x)
-_BLASIUS_THETA_C = 0.664
 
 # Dhawan-Narasimha (1958) universal intermittency shape constant
 _DHAWAN_NARASIMHA_C = 0.412
@@ -252,103 +237,6 @@ def _transition_reynolds_region3_high_sweep(mach: float, sweep_deg: float, Re_pe
 # --------------------------------------------------
 # public API
 # --------------------------------------------------
-def re_theta_onset(mach: float, tw_te: float) -> float:
-    """Re_theta at transition onset (Van Driest-Blumer criterion).
-
-    Simplified engineering correlation capturing the two qualitative trends
-    reported by Van Driest & Blumer (1963): transition Re_theta increases
-    with edge Mach number and increases (transition delayed) with wall
-    cooling (tw_te < 1).
-
-    Args:
-        mach: Edge Mach number.
-        tw_te: Wall-to-edge temperature ratio.
-
-    Returns:
-        Re_theta at transition onset.
-
-    References:
-        Van Driest & Blumer (1963), "Boundary layer transition: freestream
-        turbulence and pressure gradient effects", AIAA J., 1(6), 1303-1306.
-    """
-
-    # compressibility factor: transition delayed (higher Re_theta) at higher mach
-    F_mach = 1.0 + 0.10 * mach**2
-
-    # wall-cooling factor: cooling (tw_te < 1) stabilizes and delays transition
-    F_wall = 1.0 / tw_te
-
-    # return baseline Re_theta scaled by both factors
-    return _RE_THETA_BASELINE * F_mach * F_wall
-
-
-def transition_x(re1: float, mach: float, tw_te: float, method: str = "van_driest_blumer") -> float:
-    """Transition x from unit Reynolds number and edge conditions.
-
-    Maps the Re_theta transition-onset criterion to a streamwise location
-    using the Blasius laminar momentum-thickness relation
-    theta/x = 0.664/sqrt(re_x), giving Re_theta = 0.664*sqrt(re_x).
-
-    Args:
-        re1: Unit Reynolds number [1/m].
-        mach: Edge Mach number.
-        tw_te: Wall-to-edge temperature ratio.
-        method: Transition-onset criterion to use. Only "van_driest_blumer"
-            is currently implemented.
-
-    Returns:
-        x_transition: Transition location [m].
-
-    References:
-        Van Driest & Blumer (1963), "Boundary layer transition: freestream
-        turbulence and pressure gradient effects", AIAA J., 1(6), 1303-1306.
-    """
-
-    # validate method selection
-    if method != "van_driest_blumer":
-        raise ValueError(f"method must be 'van_driest_blumer': got {method!r}")
-
-    # compute Re_theta at onset, then invert the Blasius momentum-thickness
-    # relation Re_theta = 0.664*sqrt(re_x) to find re_x, then x = re_x/re1
-    Re_theta_tr = re_theta_onset(mach, tw_te)
-    Re_x_tr = (Re_theta_tr / _BLASIUS_THETA_C) ** 2
-    return Re_x_tr / re1
-
-
-def n_factor(f: float, re_x: float, mach: float) -> float:
-    """N-factor estimate (Mack e^N method).
-
-    Simplified closed-form approximation of the e^N amplification-factor
-    trend: amplification grows with the nondimensional frequency f and local
-    Reynolds number re_x, and is stabilized (reduced) by compressibility, in
-    line with the general behavior reported by Mack (1975) for first-mode
-    instabilities.  Not a literal digitization of Mack's stability charts,
-    which require solving the compressible stability eigenvalue problem
-    (see `lst-tools` for a full linear stability workflow).
-
-    Args:
-        f: Nondimensional disturbance frequency, f = 2*pi*freq*nu_e/Ue^2.
-        re_x: Local Reynolds number based on x.
-        mach: Edge Mach number.
-
-    Returns:
-        N-factor estimate (dimensionless amplification exponent), clipped
-        to be non-negative.
-
-    References:
-        Mack, L.M. (1975), "Linear stability theory and the problem of
-        supersonic boundary-layer transition", AIAA J., 13(3), 278-289.
-    """
-
-    # compute the compressible stabilization factor (first-mode stabilization
-    # with increasing Mach number)
-    F_mach = 1.0 + 0.10 * mach**2
-
-    # compute the amplification estimate and clip to non-negative
-    N = 2.0 * np.sqrt(f * re_x) / F_mach
-    return max(N, 0.0)
-
-
 def intermittency(x: float, x_onset: float, x_complete: float) -> float:
     """Dhawan-Narasimha intermittency gamma(x) in [0, 1].
 

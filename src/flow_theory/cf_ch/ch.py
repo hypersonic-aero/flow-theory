@@ -1,13 +1,15 @@
-"""Analytical and empirical Stanton number estimates for compressible flat plates.
+"""Stanton number estimates for compressible flat plates.
 
-Provides laminar and turbulent heat transfer coefficient (Ch) correlations via
-the Reynolds analogy applied to the skin friction correlations in
-flow_theory.cf_ch.
+The Stanton number follows from the skin friction with the Reynolds analogy,
+Ch = RA cf / 2, by default with RA = Pr^(-2/3). Hopkins and Inouye recommend
+RA = 1.0 for cooled walls at hypersonic Mach numbers; any positive RA can be given.
 
-    Ch = cf / (2 * pr^(2/3))
+The laminar "similarity" method uses its own wall heat flux instead, unless a
+factor is given.
 
-This relation holds for both laminar and turbulent flows over smooth flat
-plates in the absence of pressure gradients (Prandtl-Taylor analogy).
+References (full citations: docs/theory):
+    White (2006), Eqs. (7-41c), p. 517, and (7-122), p. 555
+    Hopkins and Inouye (1971), Eq. (45), p. 1000, and pp. 1000-1002
 """
 
 # --------------------------------------------------
@@ -15,11 +17,13 @@ plates in the absence of pressure gradients (Prandtl-Taylor analogy).
 # --------------------------------------------------
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 import numpy as np
+from gas_models.transport import get_transport_model
 
-from .cf_laminar import cf_laminar
+from .cf_laminar import cf_laminar, ch_laminar_similarity
 from .cf_turbulent import cf_turbulent
 
 if TYPE_CHECKING:
@@ -27,10 +31,42 @@ if TYPE_CHECKING:
 
 
 # --------------------------------------------------
-# public API
+# public API: Reynolds-analogy factor
 # --------------------------------------------------
+def reynolds_analogy_factor(pr: float, analogy_factor: float | None = None) -> float:
+    """Reynolds-analogy factor RA = 2 Ch / cf.
+
+    Args:
+        pr: Prandtl number.
+        analogy_factor: The factor RA, or None for the default Pr^(-2/3)
+            (White 2006, Eqs. 7-41c and 7-122; Hopkins and Inouye 1971,
+            Eq. 45). Hopkins and Inouye (1971, pp. 1000-1002) recommend 1.0
+            for heat transfer at hypersonic Mach numbers.
+
+    Returns:
+        The Reynolds-analogy factor RA.
+
+    Raises:
+        ValueError: If analogy_factor is given and not finite and positive.
+    """
+
+    # default: the Colburn form Pr^(-2/3)
+    if analogy_factor is None:
+        factor = pr ** (-2.0 / 3.0)
+    else:
+        # validate a user-given factor
+        if not math.isfinite(analogy_factor) or analogy_factor <= 0.0:
+            raise ValueError(
+                f"analogy_factor must be finite and positive: {analogy_factor}"
+            )
+        factor = float(analogy_factor)
+
+    return factor
 
 
+# --------------------------------------------------
+# public API: Stanton number estimates
+# --------------------------------------------------
 def ch_laminar(
     x: float | np.ndarray,
     re1: float,
@@ -42,8 +78,13 @@ def ch_laminar(
     pr: float = 0.72,
     method: str = "blasius",
     visc_model: TransportModel | None = None,
+    analogy_factor: float | None = None,
 ) -> float | np.ndarray:
-    """Laminar flat-plate Stanton number from the selected skin-friction method.
+    """Laminar flat-plate Stanton number of the selected method.
+
+    The Stanton number follows from c_f and the Reynolds analogy. The
+    "similarity" method takes it from the similarity solution instead, unless
+    analogy_factor is given.
 
     Args:
         x: Streamwise station [m], as a scalar or one-dimensional array.
@@ -58,19 +99,21 @@ def ch_laminar(
         method: Laminar skin-friction method.
         visc_model: Viscosity model from flow-state. Defaults to Sutherland
             air. See flow_theory.cf_ch.cf_laminar.
+        analogy_factor: Reynolds-analogy factor 2 Ch / cf, or None for
+            Pr^(-2/3). See reynolds_analogy_factor.
 
     Returns:
         Stanton number Ch = q_w / (rho_e U_e c_p (T_r - T_w)), based on edge
-        conditions like cf, as a float for scalar x input, or as an array
-        with the same shape as array x input.
+        conditions like cf, with q_w > 0 into the wall and the laminar
+        recovery temperature T_r (r = sqrt(Pr); for "similarity" without
+        analogy_factor the solution's adiabatic wall temperature), as a float
+        for scalar x input, or as an array with the same shape as array x input.
 
     References:
-        Eckert (1955), "Engineering relations for heat transfer and friction in
-        high-velocity laminar and turbulent boundary-layer flow over surfaces
-        with constant pressure and temperature", Trans. ASME, 78, 1273-1283.
+        White (2006), Eq. (7-41c), p. 517
     """
 
-    # compute laminar cf, then apply Reynolds analogy: Ch = cf / (2*pr^(2/3))
+    # compute laminar cf (validates the inputs)
     cf = cf_laminar(
         x,
         re1,
@@ -83,7 +126,25 @@ def ch_laminar(
         method=method,
         visc_model=visc_model,
     )
-    ch = cf / (2.0 * pr ** (2.0 / 3.0))
+
+    # similarity: heat flux of the solution itself; otherwise Ch = RA cf / 2
+    if method == "similarity" and analogy_factor is None:
+        if visc_model is None:
+            visc_model = get_transport_model("sutherland")
+        ch, _ = ch_laminar_similarity(
+            np.asarray(x, dtype=float) * re1,
+            mach,
+            temp_edge,
+            temp_wall,
+            wall_type,
+            gamma,
+            pr,
+            visc_model,
+        )
+        if ch.ndim == 0:
+            ch = float(ch)
+    else:
+        ch = 0.5 * reynolds_analogy_factor(pr, analogy_factor) * cf
     return ch
 
 
@@ -98,8 +159,9 @@ def ch_turbulent(
     pr: float = 0.72,
     method: str = "white_christoph",
     visc_model: TransportModel | None = None,
+    analogy_factor: float | None = None,
 ) -> float | np.ndarray:
-    """Turbulent flat-plate Stanton number (van Driest II or White-Christoph + Reynolds analogy).
+    """Turbulent flat-plate Stanton number from a turbulent cf method and the Reynolds analogy.
 
     Args:
         x: Streamwise station [m], as a scalar or one-dimensional array.
@@ -111,21 +173,24 @@ def ch_turbulent(
         wall_type: Wall boundary condition, ``"adiabatic"`` or ``"isothermal"``.
         gamma: Specific heat ratio.
         pr: Prandtl number.
-        method: "white_christoph" (default) or "van_driest_ii".
+        method: Turbulent skin-friction method (see TURBULENT_METHODS),
+            default "white_christoph".
         visc_model: Viscosity model from flow-state.  See cf_laminar.
+        analogy_factor: Reynolds-analogy factor 2 Ch / cf, or None for
+            Pr^(-2/3). See reynolds_analogy_factor.
 
     Returns:
-        Stanton number Ch as a float for scalar x input, or as an array with
-        the same shape as array x input.
+        Stanton number Ch = q_w / (rho_e U_e c_p (T_aw - T_w)), based on edge
+        conditions like cf, with q_w > 0 into the wall and the turbulent
+        recovery temperature T_aw (r = Pr^(1/3)), as a float for scalar x
+        input, or as an array with the same shape as array x input.
 
     References:
-        Van Driest, E.R. (1951), "Turbulent boundary layer in compressible
-        fluids", Journal of the Aeronautical Sciences, 18(3), 145-160.
-        White, F.M., Christoph, G.H. (1972), "A simple new analysis of the
-        turbulent compressible boundary layer", AIAA Paper 70-164.
+        White (2006), Eq. (7-122), p. 555
+        Hopkins and Inouye (1971), Eq. (45), p. 1000, and pp. 1000-1002
     """
 
-    # compute turbulent cf, then apply Reynolds analogy: Ch = cf / (2*pr^(2/3))
+    # compute turbulent cf, then apply the Reynolds analogy: Ch = RA cf / 2
     cf = cf_turbulent(
         x,
         re1,
@@ -138,5 +203,5 @@ def ch_turbulent(
         method=method,
         visc_model=visc_model,
     )
-    ch = cf / (2.0 * pr ** (2.0 / 3.0))
+    ch = 0.5 * reynolds_analogy_factor(pr, analogy_factor) * cf
     return ch

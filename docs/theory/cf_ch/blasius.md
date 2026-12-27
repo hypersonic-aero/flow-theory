@@ -12,7 +12,7 @@ $$
 \mathrm{Re}_x = x\,\mathrm{Re}_1
 $$
 
-The Stanton number is computed with the Reynolds-analogy:
+The Stanton number is computed with the Reynolds analogy (default factor \(\mathrm{Pr}^{-2/3}\)):
 
 $$
 C_h = \frac{c_f}{2\,\mathrm{Pr}^{2/3}}
@@ -20,4 +20,4 @@ $$
 
 ## References
 
-[^blasius_1908]: Blasius, H. (1908). Grenzschichten in Flussigkeiten mit kleiner Reibung. *Zeitschrift fur Mathematik und Physik*, 56, 1-37.
+[^blasius_1908]: Blasius, H. (1908). Grenzschichten in Flüssigkeiten mit kleiner Reibung. *Zeitschrift für Mathematik und Physik*, 56(1), 1-37.

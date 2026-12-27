@@ -62,6 +62,11 @@ def validate_cf_ch_inputs(
     # validate the edge and wall temperatures
     if not math.isfinite(temp_edge) or temp_edge <= 0.0:
         raise ValueError(f"temp_edge must be finite and positive: {temp_edge}")
+    if np.ndim(temp_wall) != 0:
+        raise ValueError(
+            "temp_wall must be one temperature; for a wall temperature per station "
+            "use flow_theory.surface_heating"
+        )
     if not math.isfinite(temp_wall) or temp_wall <= 0.0:
         raise ValueError(f"temp_wall must be finite and positive: {temp_wall}")
 

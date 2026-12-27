@@ -1,0 +1,28 @@
+# 1 ft sphere at 24,000 ft/s and 240,000 ft, wall 2500 R (Bertin 1994, Exercise 5.2)
+#
+# reference: Bertin, J. J. (1994), Hypersonic Aerothermodynamics, AIAA, Exercise 5.2,
+#   pp. 251-255: Fay-Riddell with perfect air 78.782 Btu/(ft^2 s), with equilibrium
+#   air 70.91 Btu/(ft^2 s) (Pr = 0.7, Le term 1)
+# freestream: flow_conditions.json (flow-state: p = 3.1608e-5 p_SL, T = 381.62 R,
+#   V = 24,000 ft/s, Sutherland viscosity, Pr = 0.7)
+# run: flow-theory stagnation-heating run
+
+# --------------------------------------------------
+# stagnation-point heat flux of a blunt axisymmetric nose
+# --------------------------------------------------
+[stagnation_heating]
+# flow conditions (flow-state JSON with the freestream), relative to this file
+flow_conditions = "flow_conditions.json"
+# nose radius [m]: 1 ft
+nose_radius = 0.3048
+# wall temperature [K]: 2500 R
+temp_wall = 1388.8888888889
+# both methods
+method = ""
+# Sutton-Graves with the wall-enthalpy correction (1 - h_w/h_s)
+wall_correction = true
+# Fay-Riddell Lewis-number term off (Le = 1)
+lewis_number = 1.0
+dissociation_enthalpy = 0.0
+# output file (Tecplot ASCII), relative to this file
+output = "stagnation_heating.dat"

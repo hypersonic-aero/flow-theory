@@ -1,8 +1,9 @@
 # flow-theory
 
 `flow-theory` is a Python toolkit for theoretical estimates in high-speed
-aerodynamics: flat-plate skin friction and Stanton number, bow-shock standoff
-and shape, entropy-layer swallowing distance, and boundary-layer transition.
+aerodynamics: flat-plate and sharp-cone skin friction and Stanton number, bow-shock standoff
+and shape, stagnation-point heat flux, entropy-layer swallowing distance, and boundary-layer
+transition.
 
 ## Quick Start
 

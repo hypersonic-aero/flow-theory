@@ -20,7 +20,7 @@ from .cmd_entropy_layer_estimate import entropy_layer_estimate_app
 from .cmd_entropy_layer_swallowing import entropy_layer_swallowing_app
 from .cmd_shock_shape import shock_shape_app
 from .cmd_shock_standoff import shock_standoff_app
-from .cmd_transition import transition_app
+from .cmd_stagnation_heating import stagnation_heating_app
 
 # --------------------------------------------------
 # app
@@ -74,7 +74,7 @@ app.add_typer(entropy_layer_estimate_app, name="entropy-layer-estimate")
 app.add_typer(entropy_layer_swallowing_app, name="entropy-layer-swallowing")
 app.add_typer(shock_standoff_app, name="shock-standoff")
 app.add_typer(shock_shape_app, name="shock-shape")
-app.add_typer(transition_app, name="transition")
+app.add_typer(stagnation_heating_app, name="stagnation-heating")
 
 # --------------------------------------------------
 # main entry point

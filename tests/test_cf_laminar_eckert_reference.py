@@ -26,21 +26,26 @@ GAMMA = 1.4
 PR = 0.72
 
 # largest relative difference of the reference-temperature method to the
-# similarity solution for this case (observed: isothermal -0.29 %, adiabatic
-# -0.31 %), pinned with a small margin
-SIMILARITY_REL_TOL = 4.0e-3
+# similarity solution for this case (observed: isothermal -0.17 %, adiabatic
+# -0.20 %), pinned with a small margin
+SIMILARITY_REL_TOL = 3.0e-3
+
+# Ch compares the Reynolds analogy with the heat flux of the similarity solution
+# (observed: isothermal -0.21 %, adiabatic -0.40 %)
+SIMILARITY_CH_REL_TOL = 5.0e-3
 
 
 # --------------------------------------------------
 # reference-temperature tests
 # --------------------------------------------------
 def test_eckert_reference_cf_is_based_on_edge_density() -> None:
-    """cf should equal White's edge-based form 0.664 sqrt(C*) / sqrt(Re_x)."""
+    """cf should equal 0.664 sqrt(C*) / sqrt(Re_x) at the reference temperature of Eckert (1955), Eq. (6)."""
 
-    # build the reference state of White's form of Eckert's relation
+    # build the reference state of Eckert's relation with r = sqrt(Pr)
     re_x = X * RE1
     visc_model = get_transport_model("sutherland")
-    t_star = TEMP_EDGE * (0.5 + 0.039 * MACH**2 + 0.5 * TEMP_WALL / TEMP_EDGE)
+    temp_recovery = TEMP_EDGE * (1.0 + math.sqrt(PR) * 0.5 * (GAMMA - 1.0) * MACH**2)
+    t_star = TEMP_EDGE + 0.5 * (TEMP_WALL - TEMP_EDGE) + 0.22 * (temp_recovery - TEMP_EDGE)
 
     # Chapman-Rubesin parameter at the reference temperature, rho* mu* / (rho_e mu_e)
     c_star = (TEMP_EDGE / t_star) * visc_model.mu(t_star) / visc_model.mu(TEMP_EDGE)
@@ -62,6 +67,30 @@ def test_eckert_reference_cf_is_based_on_edge_density() -> None:
 
     # check
     assert cf_value == pytest.approx(expected_cf, rel=1.0e-12)
+
+
+def test_eckert_reference_follows_gamma_and_pr() -> None:
+    """The recovery term of T* uses the given gamma and Pr, here a monatomic gas."""
+    gamma, pr, mach = 5.0 / 3.0, 0.67, 10.0
+    visc_model = get_transport_model("sutherland")
+    temp_recovery = TEMP_EDGE * (1.0 + math.sqrt(pr) * 0.5 * (gamma - 1.0) * mach**2)
+    t_star = TEMP_EDGE + 0.5 * (TEMP_WALL - TEMP_EDGE) + 0.22 * (temp_recovery - TEMP_EDGE)
+    c_star = (TEMP_EDGE / t_star) * visc_model.mu(t_star) / visc_model.mu(TEMP_EDGE)
+    cf_value = cf_laminar(
+        X,
+        RE1,
+        mach,
+        TEMP_EDGE,
+        TEMP_WALL,
+        "isothermal",
+        gamma=gamma,
+        pr=pr,
+        method="eckert_reference",
+        visc_model=visc_model,
+    )
+
+    # check
+    assert cf_value == pytest.approx(0.664 * math.sqrt(c_star / (X * RE1)), rel=1.0e-12)
 
 
 @pytest.mark.parametrize("wall_type", ["isothermal", "adiabatic"])
@@ -90,7 +119,7 @@ def test_eckert_reference_matches_similarity(wall_type: str) -> None:
     cf_reference, ch_reference = values["eckert_reference"]
     cf_similarity, ch_similarity = values["similarity"]
     assert cf_reference == pytest.approx(cf_similarity, rel=SIMILARITY_REL_TOL)
-    assert ch_reference == pytest.approx(ch_similarity, rel=SIMILARITY_REL_TOL)
+    assert ch_reference == pytest.approx(ch_similarity, rel=SIMILARITY_CH_REL_TOL)
 
 
 def test_eckert_reference_adiabatic_ignores_temp_wall() -> None:

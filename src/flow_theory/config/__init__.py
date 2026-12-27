@@ -6,7 +6,7 @@ from .config_entropy_layer_estimate import EntropyLayerEstimateConfig
 from .config_entropy_layer_swallowing import EntropyLayerSwallowingConfig
 from .config_shock_shape import GeometryFile, ShockShapeConfig
 from .config_shock_standoff import ShockStandoffConfig
-from .config_transition import TransitionConfig
+from .config_stagnation_heating import StagnationHeatingConfig
 from .read_config import read_config
 from .section import SectionConfig
 
@@ -19,6 +19,6 @@ __all__ = [
     "SectionConfig",
     "ShockShapeConfig",
     "ShockStandoffConfig",
-    "TransitionConfig",
+    "StagnationHeatingConfig",
     "read_config",
 ]

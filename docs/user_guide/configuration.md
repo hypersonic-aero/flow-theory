@@ -1,5 +1,3 @@
 # Configuration
 
-!!! warning "Under Construction"
-
-    Placeholder.
+!!! warning "In Development"
