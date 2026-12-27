@@ -19,7 +19,9 @@ from flow_theory.templates.template_shock_shape import render_shock_shape_sectio
 from flow_theory.templates.template_shock_standoff import (
     render_shock_standoff_section,
 )
-from flow_theory.templates.template_transition import render_transition_section
+from flow_theory.templates.template_stagnation_heating import (
+    render_stagnation_heating_section,
+)
 
 # --------------------------------------------------
 # section registry
@@ -31,7 +33,7 @@ SECTION_RENDERERS = {
     "entropy_layer_swallowing": render_entropy_layer_swallowing_section,
     "shock_standoff": render_shock_standoff_section,
     "shock_shape": render_shock_shape_section,
-    "transition": render_transition_section,
+    "stagnation_heating": render_stagnation_heating_section,
 }
 
 

@@ -1,7 +1,6 @@
 # Boundary-Layer Thickness
 
-Theory documentation for the boundary-layer thickness methods is under
-development.
+!!! warning "In Development"
 
 ## References
 

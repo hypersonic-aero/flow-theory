@@ -28,12 +28,13 @@ keywords = ["aerodynamics", "hypersonics", "skin-friction", "boundary-layer", "c
 
 dependencies = [
     "geometry-generator>=0.5.0",
-    "gasdyn>=0.3.0",
+    "gasdyn>=0.4.1",
     "numpy>=1.24.0",
     "scipy>=1.10.0",
     "typer>=0.9.0",
     "flowstate>=0.9.0",
-    "gas-models>=0.1.0",
+    "gas-models>=0.2.0",
+    "atmosphere-models>=0.1.0",
     "similarity-bl>=0.7.0",
 ]
 

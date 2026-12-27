@@ -1,6 +1,6 @@
 # Bow-Shock Shape
 
-Theory documentation for bow-shock shape methods is under development.
+!!! warning "In Development"
 
 ## References
 

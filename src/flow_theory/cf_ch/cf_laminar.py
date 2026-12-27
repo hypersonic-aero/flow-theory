@@ -1,24 +1,11 @@
 """Laminar skin-friction estimates for compressible flat plates."""
 
 # --------------------------------------------------
-# References:
-#
-# Blasius, H. (1908), "Grenzschichten in Flussigkeiten mit kleiner
-# Reibung," Zeitschrift fur Mathematik und Physik, Vol. 56, pp. 1-37.
-# Incompressible laminar flat-plate relation.
-#
-# Eckert, E. R. G. (1955), "Engineering relations for heat transfer and
-# friction in high-velocity laminar and turbulent boundary-layer flow over
-# surfaces with constant pressure and temperature," Transactions of the
-# ASME, Vol. 78, pp. 1273-1283. Reference-temperature method.
-#
-# Falkner, V. M. and Skan, S. W. (1931), "Solutions of the boundary-layer
-# equations," Philosophical Magazine, Vol. 12, No. 80, pp. 865-896.
-# Falkner-Skan similarity formulation.
-#
-# White, F. M. (1974), Viscous Fluid Flow, McGraw-Hill, New York,
-# pp. 589-590. Reference-temperature form used here: T*/T_e, and
-# c_f = 0.664 sqrt(C*) / sqrt(Re_x) based on the edge density.
+# References (full citations: docs/theory):
+# Blasius (1908): c_f = 0.664 / sqrt(Re_x)
+# Eckert (1955), Eqs. (5)-(6), p. 586: reference temperature
+# White (2006), Eq. (7-41b), p. 517: c_f based on the edge density
+# Falkner and Skan (1931): similarity equations (solved by simbl)
 # --------------------------------------------------
 
 # --------------------------------------------------
@@ -99,12 +86,8 @@ def _cf_laminar_eckert_reference(
         Local skin-friction coefficient tau_w / (rho_e U_e^2 / 2).
 
     References:
-        White, F. M. (1974), Viscous Fluid Flow, McGraw-Hill, New York,
-        pp. 589-590: T*/T_e = 0.5 + 0.039 M_e^2 + 0.5 T_w/T_e and
-        c_f = 0.664 sqrt(C*) / sqrt(Re_x), with r = sqrt(Pr) for laminar flow
-        (as reproduced in Mason, W. H., Applied Computational Aerodynamics,
-        Appendix D.5).
-        Eckert, E. R. G. (1955), Trans. ASME, Vol. 78, pp. 1273-1283.
+        Eckert (1955), Eqs. (5)-(6), p. 586
+        White (2006), Eqs. (7-41a) and (7-41b), p. 517
     """
 
     # an adiabatic wall sits at the laminar recovery temperature, r = sqrt(Pr)
@@ -119,9 +102,15 @@ def _cf_laminar_eckert_reference(
     else:
         temp_wall_eckert = temp_wall
 
-    # reference temperature in White's form of Eckert's relation
-    t_star_te = 0.5 + 0.039 * mach**2 + 0.5 * (temp_wall_eckert / temp_edge)
-    t_star = t_star_te * temp_edge
+    # reference temperature, Eckert (1955) Eq. (6)
+    temp_recovery = estimate_adiabatic_wall_temperature(
+        temp_edge=temp_edge, mach=mach, gamma=gamma, pr=pr, mode="laminar"
+    )
+    t_star = (
+        temp_edge
+        + 0.5 * (temp_wall_eckert - temp_edge)
+        + 0.22 * (temp_recovery - temp_edge)
+    )
 
     # Reynolds number at the reference conditions, Re* = rho* U_e x / mu*
     rho_star_rho_e = temp_edge / t_star
@@ -150,6 +139,117 @@ def _cf_laminar_similarity(
 ) -> np.ndarray:
     """Laminar skin friction from a Falkner-Skan similarity solve."""
 
+    solution = _solve_flat_plate(
+        mach, temp_edge, temp_wall, wall_type, gamma, pr, visc_model
+    )
+    fpp_wall = float(solution.fpp[0])
+
+    # use the wall temperature solved by simbl for an adiabatic wall
+    if wall_type == "adiabatic":
+        temp_wall_similarity = temp_edge * float(solution.theta[0])
+    else:
+        temp_wall_similarity = temp_wall
+
+    # simbl returns f''(0) for the normalized velocity f' = u / u_e.
+    # Converting back to engineering local skin friction keeps the explicit
+    # wall-to-edge property ratio from the Levy-Lees similarity derivation.
+    wall_edge_ratio = _wall_edge_ratio(temp_edge, temp_wall_similarity, visc_model)
+    return (2.0**0.5) * wall_edge_ratio * fpp_wall / re_x**0.5
+
+# --------------------------------------------------
+# laminar Stanton number: similarity solution
+# --------------------------------------------------
+def ch_laminar_similarity(
+    re_x: np.ndarray,
+    mach: float,
+    temp_edge: float,
+    temp_wall: float,
+    wall_type: str,
+    gamma: float,
+    pr: float,
+    visc_model: TransportModel,
+) -> tuple[np.ndarray, float]:
+    """Laminar flat-plate Stanton number from the similarity solution's own wall heat flux.
+
+    q_w = k_w dT/dy at the wall with the Levy-Lees variable eta gives
+
+        C_h sqrt(Re_x) = C_w theta'(0) / [sqrt(2) Pr (theta_aw - theta_w)],
+
+    with theta = T/T_e, C_w = rho_w mu_w / (rho_e mu_e) and theta_aw from an
+    adiabatic solve of the same case. Within 1 % of T_aw, and for an adiabatic
+    wall, the ratio is evaluated at T_w = 0.99 T_aw, because heat flux and
+    temperature difference both vanish at T_aw.
+
+    Args:
+        re_x: Running-length Reynolds numbers.
+        mach: Edge Mach number.
+        temp_edge: Edge temperature [K].
+        temp_wall: Wall temperature [K], used for an isothermal wall only.
+        wall_type: ``"adiabatic"`` or ``"isothermal"``.
+        gamma: Specific heat ratio.
+        pr: Prandtl number.
+        visc_model: Viscosity model.
+
+    Returns:
+        ch: Stanton number q_w / (rho_e U_e c_p (T_aw - T_w)) at every re_x
+        temp_adiabatic: Adiabatic wall temperature T_aw of the solution [K]
+    """
+
+    # adiabatic wall temperature of the similarity solution
+    adiabatic = _solve_flat_plate(
+        mach,
+        temp_edge,
+        temp_wall,
+        "adiabatic",
+        gamma,
+        pr,
+        visc_model,
+        guess=_similarity_guess(mach, temp_edge, None, gamma, pr, visc_model),
+    )
+    temp_adiabatic = temp_edge * float(adiabatic.theta[0])
+
+    # wall temperature at which the ratio of heat flux and temperature difference is taken
+    if wall_type == "adiabatic" or abs(temp_wall / temp_adiabatic - 1.0) < 0.01:
+        temp_wall_solve = 0.99 * temp_adiabatic
+    else:
+        temp_wall_solve = temp_wall
+
+    # wall heat flux of the isothermal solution
+    solution = _solve_flat_plate(
+        mach,
+        temp_edge,
+        temp_wall_solve,
+        "isothermal",
+        gamma,
+        pr,
+        visc_model,
+        guess=_similarity_guess(mach, temp_edge, temp_wall_solve, gamma, pr, visc_model),
+    )
+    wall_edge_ratio = _wall_edge_ratio(temp_edge, temp_wall_solve, visc_model)
+    theta_difference = (temp_adiabatic - temp_wall_solve) / temp_edge
+    ch_sqrt_re = (
+        wall_edge_ratio
+        * float(solution.thetap[0])
+        / (2.0**0.5 * pr * theta_difference)
+    )
+
+    return ch_sqrt_re / re_x**0.5, temp_adiabatic
+
+# --------------------------------------------------
+# helpers of the similarity method
+# --------------------------------------------------
+def _solve_flat_plate(
+    mach: float,
+    temp_edge: float,
+    temp_wall: float,
+    wall_type: str,
+    gamma: float,
+    pr: float,
+    visc_model: TransportModel,
+    guess: dict[str, float] | None = None,
+):
+    """Converged simbl solution of the flat plate, optionally from a guess of the wall values."""
+
     # pass wall temperature only for an isothermal boundary condition
     simbl_temp_wall = temp_wall if wall_type == "isothermal" else None
 
@@ -167,27 +267,63 @@ def _cf_laminar_similarity(
     options = SolverOptions(bvp_fallback=True)
 
     # solve the similarity profile once for all streamwise stations
-    solution, result = solve_similarity(inputs, options, visc_model=visc_model)
+    solution, result = solve_similarity(
+        inputs, options, visc_model=visc_model, **(guess or {})
+    )
     if not result.converged:
         raise RuntimeError("simbl similarity solve did not converge")
 
-    fpp_wall = float(solution.fpp[0])
+    return solution
 
-    # use the wall temperature solved by simbl for an adiabatic wall
-    if wall_type == "adiabatic":
-        temp_wall_similarity = temp_edge * float(solution.theta[0])
+
+def _similarity_guess(
+    mach: float,
+    temp_edge: float,
+    temp_wall: float | None,
+    gamma: float,
+    pr: float,
+    visc_model: TransportModel,
+) -> dict[str, float]:
+    """Starting wall values for simbl from the reference-temperature method.
+
+    They only save iterations (a cold start can take seconds at high Mach
+    numbers); the converged solution does not depend on them. temp_wall = None
+    is an adiabatic wall.
+    """
+
+    # wall temperature: given, or the recovery temperature for an adiabatic wall
+    temp_recovery = estimate_adiabatic_wall_temperature(
+        temp_edge=temp_edge, mach=mach, gamma=gamma, pr=pr, mode="laminar"
+    )
+    temp_wall_guess = temp_recovery if temp_wall is None else temp_wall
+
+    # f''(0) from c_f = sqrt(2) C_w f''(0) / sqrt(Re_x)
+    cf_sqrt_re = _cf_laminar_eckert_reference(
+        np.ones(1), mach, temp_edge, temp_wall_guess, "isothermal", gamma, pr, visc_model
+    )[0]
+    wall_edge_ratio = _wall_edge_ratio(temp_edge, temp_wall_guess, visc_model)
+    guess = {"initial_fpp": float(cf_sqrt_re / (2.0**0.5 * wall_edge_ratio))}
+
+    # theta(0) of an adiabatic wall, or theta'(0) from the Reynolds analogy
+    if temp_wall is None:
+        guess["initial_theta_wall"] = temp_wall_guess / temp_edge
     else:
-        temp_wall_similarity = temp_wall
+        theta_difference = (temp_recovery - temp_wall) / temp_edge
+        guess["initial_thetap_wall"] = float(
+            pr ** (1.0 / 3.0) * theta_difference * guess["initial_fpp"]
+        )
 
-    # build wall-to-edge property ratio from the similarity derivation
-    rho_w_rho_e = temp_edge / temp_wall_similarity
-    mu_w_mu_e = visc_model.mu(temp_wall_similarity) / visc_model.mu(temp_edge)
-    wall_edge_ratio = rho_w_rho_e * mu_w_mu_e
+    return guess
 
-    # simbl returns f''(0) for the normalized velocity f' = u / u_e.
-    # Converting back to engineering local skin friction keeps the explicit
-    # wall-to-edge property ratio from the Levy-Lees similarity derivation.
-    return (2.0**0.5) * wall_edge_ratio * fpp_wall / re_x**0.5
+
+def _wall_edge_ratio(
+    temp_edge: float, temp_wall: float, visc_model: TransportModel
+) -> float:
+    """Wall-to-edge ratio rho_w mu_w / (rho_e mu_e) at constant pressure."""
+
+    rho_w_rho_e = temp_edge / temp_wall
+    mu_w_mu_e = visc_model.mu(temp_wall) / visc_model.mu(temp_edge)
+    return rho_w_rho_e * mu_w_mu_e
 
 # --------------------------------------------------
 # public API: laminar skin-friction coefficient estimate computation

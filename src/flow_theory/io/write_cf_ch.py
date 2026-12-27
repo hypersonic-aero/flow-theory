@@ -22,7 +22,15 @@ def write_cf_ch(
     data: dict[str, object],
     fpath: Path | None,
 ) -> None:
-    """Write all cf/ch data sets in the output dictionary to file."""
+    """Write all cf/ch data sets in the output dictionary to file.
+
+    One file per mode, one zone per method. The columns are x, re_x, temp_wall,
+    cf and ch (edge-based), followed by the columns of the opt-in options:
+    s (running length of Re_x, for a cone or a converted/offset coordinate),
+    tau_wall [Pa] and q_wall [W/m^2, positive into the wall] (when a freestream
+    state was given), cf_inf and ch_inf (freestream normalization), and u_tau
+    [m/s], viscous_length [m] and wall_spacing [m] (wall units).
+    """
 
     # skip output when no file path is configured
     if fpath is None:
@@ -49,6 +57,26 @@ def write_cf_ch(
     temp_wall_by_mode = data["temp_wall"]
     wall_type = str(data["wall_type"])
 
+    # optional columns of the opt-in options: (column name, result key)
+    is_default_coordinate = (
+        data.get("body", "plate") == "plate"
+        and data.get("x_coordinate", "surface") == "surface"
+        and data.get("x_offset", 0.0) == 0.0
+    )
+    write_s = "s" in data and not is_default_coordinate
+    optional_columns = []
+    for column_name, result_key in (
+        ("tau_wall", "tau_wall"),
+        ("q_wall", "q_wall"),
+        ("cf_inf", "cf_freestream"),
+        ("ch_inf", "ch_freestream"),
+        ("u_tau", "u_tau"),
+        ("viscous_length", "viscous_length"),
+        ("wall_spacing", "wall_spacing"),
+    ):
+        if result_key in data:
+            optional_columns.append((column_name, result_key))
+
     # loop over modes (laminar/turbulent) and write each to a separate file
     for mode in modes:
         # get wall temperature
@@ -73,21 +101,28 @@ def write_cf_ch(
         ch_method_values = ch_data[mode]
 
         variables = ["x", "re_x", "temp_wall", "cf", "ch"]
+        if write_s:
+            variables.append("s")
+        for column_name, _ in optional_columns:
+            variables.append(column_name)
         with TecplotFile(
             output_path,
             title="flow_theory cf sweep",
             variables=variables,
         ) as tecplot_file:
             for method_name in mode_method_names:
-                values = np.column_stack(
-                    [
-                        x,
-                        re_x,
-                        np.full(x.size, temp_wall, dtype=float),
-                        cf_method_values[method_name],
-                        ch_method_values[method_name],
-                    ]
-                )
+                columns = [
+                    x,
+                    re_x,
+                    np.full(x.size, temp_wall, dtype=float),
+                    cf_method_values[method_name],
+                    ch_method_values[method_name],
+                ]
+                if write_s:
+                    columns.append(data["s"])
+                for _, result_key in optional_columns:
+                    columns.append(data[result_key][mode][method_name])
+                values = np.column_stack(columns)
                 zone_name = f"cf_ch {mode} {method_name} {wall_type}"
                 tecplot_file.write_zone(zone_name, values)
                 logger.debug(

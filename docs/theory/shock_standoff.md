@@ -1,6 +1,6 @@
 # Bow-Shock Standoff Distance
 
-Theory documentation for bow-shock standoff methods is under development.
+!!! warning "In Development"
 
 ## References
 

@@ -18,6 +18,13 @@ def estimate_adiabatic_wall_temperature(
 ) -> float:
     """Estimate adiabatic wall temperature from the recovery relation.
 
+    T_aw = T_e (1 + r (gamma - 1)/2 M_e^2) with the recovery factor
+    r = sqrt(Pr) for laminar flow (Eckert 1955, J. Aeronaut. Sci. 22(8),
+    Eq. 5, p. 586; White 2006, Viscous Fluid Flow, 3rd ed., Eq. 7-41a, p. 517,
+    and p. 521) and r = Pr^(1/3) for turbulent flow (White 2006, Eq. 7-136,
+    p. 559, after Dorrance 1962). Hopkins and Inouye (1971) use r = 0.9 for
+    their turbulent evaluation.
+
     Args:
         temp_edge: Edge temperature [K].
         mach: Edge Mach number.

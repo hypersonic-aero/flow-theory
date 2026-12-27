@@ -1,6 +1,6 @@
 # Billig (1967), Blunt-Body Bow-Shock Shape
 
-This validation case is under development.
+!!! warning "In Development"
 
 ## Reference
 

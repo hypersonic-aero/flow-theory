@@ -111,7 +111,7 @@ nav:
       - Turbulent:
         - Overview: theory/cf_ch/turbulent.md
         - van Driest II: theory/cf_ch/van_driest_ii.md
-        - Spalding-Chi (1964): theory/cf_ch/spalding_chi_1964.md
+        - Spalding-Chi: theory/cf_ch/spalding_chi.md
         - Sommer-Short: theory/cf_ch/sommer_short.md
         - White-Christoph: theory/cf_ch/white_christoph.md
     - Boundary-Layer Correlations:
@@ -122,6 +122,7 @@ nav:
       - Overview: theory/shocks.md
       - Shock Standoff Distance: theory/shock_standoff.md
       - Shock Shape: theory/shock_shape.md
+    - Stagnation-Point Heating: theory/stagnation_heating.md
     - Entropy Layer:
       - Overview: theory/entropy_layer.md
       - Entropy-Layer Swallowing: theory/entropy_layer_swallowing.md
@@ -133,6 +134,8 @@ nav:
     - Skin Friction and Stanton Number: api/boundary_layer.md
     - Shock Standoff: api/shock_standoff.md
     - Shock Shape: api/shock_shape.md
+    - Stagnation-Point Heating: api/stagnation_heating.md
+    - Surface Heating: api/surface_heating.md
     - Entropy Layer: api/entropy_layer.md
     - Transition: api/transition.md
   - Validation and Verification:

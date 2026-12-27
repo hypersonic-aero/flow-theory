@@ -47,6 +47,7 @@ def test_validate_cf_ch_inputs_accepts_physical_inputs() -> None:
         ("mach", -1.0, "mach must be"),
         ("temp_edge", 0.0, "temp_edge must be"),
         ("temp_wall", np.nan, "temp_wall must be"),
+        ("temp_wall", np.array([300.0, 400.0]), "temp_wall must be one temperature"),
         ("wall_type", "slip", "wall_type must be"),
         ("gamma", 1.0, "gamma must be"),
         ("pr", 0.0, "pr must be"),

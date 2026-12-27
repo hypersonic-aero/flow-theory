@@ -17,7 +17,6 @@ from flow_theory.config import (
     EntropyLayerSwallowingConfig,
     ShockShapeConfig,
     ShockStandoffConfig,
-    TransitionConfig,
 )
 from flow_theory.templates import render_templates
 
@@ -31,7 +30,6 @@ SECTION_MODELS = {
         EntropyLayerSwallowingConfig,
         ShockShapeConfig,
         ShockStandoffConfig,
-        TransitionConfig,
     )
 }
 
@@ -60,18 +58,19 @@ def test_errors_list_every_bad_key_on_its_own_line() -> None:
     data = {
         "mach": -5.0,
         "re1": 3.0e6,
-        "tw_te": [0.5, 0.0],
-        "methd": "van_driest_blumer",
+        "nose_radius": 0.01,
+        "tw_t0": [0.4, 0.0],
+        "gama": 1.4,
     }
 
     # check: one line per problem, no pydantic URLs
     with pytest.raises(ValueError) as error:
-        TransitionConfig.from_dict(data)
+        EntropyLayerSwallowingConfig.from_dict(data)
     message = str(error.value)
-    assert message.splitlines()[0] == "invalid [transition]:"
+    assert message.splitlines()[0] == "invalid [entropy_layer_swallowing]:"
     assert "  mach: must be positive, got -5.0" in message
-    assert "  tw_te: must be positive, got 0.0" in message
-    assert "  methd: Extra inputs are not permitted" in message
+    assert "  tw_t0: must be positive, got 0.0" in message
+    assert "  gama: Extra inputs are not permitted" in message
     assert "errors.pydantic.dev" not in message
 
 
@@ -95,7 +94,11 @@ def test_errors_list_every_bad_key_on_its_own_line() -> None:
             },
             "gamma",
         ),
-        (TransitionConfig, {"mach": "six", "re1": 3.0e6, "tw_te": 0.5}, "mach"),
+        (
+            EntropyLayerEstimateConfig,
+            {"x": 0.1, "mach": "six", "nose_radius": 0.01},
+            "mach",
+        ),
         # selectors are checked against the calculator's methods
         (
             CfChConfig,
@@ -139,9 +142,9 @@ def test_from_file_reports_a_missing_section(tmp_path: Path) -> None:
     """A config file without the calculator's section says which one is missing."""
 
     # a file with another calculator's section only
-    path = tmp_path / "transition.toml"
+    path = tmp_path / "shock_standoff.toml"
     path.write_text("[cf_ch]\nx = 1.0\n", encoding="utf-8")
 
     # check
-    with pytest.raises(ValueError, match=r"has no \[transition\] section"):
-        TransitionConfig.from_file(path)
+    with pytest.raises(ValueError, match=r"has no \[shock_standoff\] section"):
+        ShockStandoffConfig.from_file(path)

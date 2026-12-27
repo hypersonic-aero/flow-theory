@@ -1,5 +1,3 @@
 # CLI Reference
 
-!!! warning "Under Construction"
-
-    Placeholder.
+!!! warning "In Development"
