@@ -3,6 +3,7 @@
 Theoretical estimates for high-speed aerodynamics.
 
 [![Test](https://github.com/hypersonic-aero/flow-theory/actions/workflows/test.yml/badge.svg)](https://github.com/hypersonic-aero/flow-theory/actions/workflows/test.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21761351.svg)](https://doi.org/10.5281/zenodo.21761351)
 [![PyPI](https://img.shields.io/pypi/v/flow-theory)](https://pypi.org/project/flow-theory/)
 [![Docs](https://img.shields.io/badge/docs-zensical-blue)](https://hypersonic-aero.github.io/flow-theory/)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
@@ -33,6 +34,7 @@ If you use `flow_theory` in your research, please cite it:
 @software{flow_theory,
   author = {Hader, Christoph},
   title = {flow\_theory: Theoretical Estimates for High-Speed Aerodynamics},
+  doi = {10.5281/zenodo.21761351},
   url = {https://github.com/hypersonic-aero/flow-theory},
   year = {2026}
 }

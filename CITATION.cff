@@ -9,6 +9,7 @@ authors:
     orcid: "https://orcid.org/0000-0002-0956-000X"
 repository-code: "https://github.com/hypersonic-aero/flow-theory"
 url: "https://hypersonic-aero.github.io/flow-theory"
+doi: "10.5281/zenodo.21761351"
 license: GPL-3.0-or-later
 keywords:
   - aerodynamics
